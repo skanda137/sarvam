@@ -1,0 +1,22 @@
+{
+  "name": "ghar-ka-number",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "typecheck": "tsc --noEmit",
+    "test": "tsc --noEmit && node --import tsx --test tests/engine.test.ts && node --import tsx tests/game.ts",
+    "check-calls": "python3 make_calls.py --check",
+    "deploy": "npm run check-calls && npm test && wrangler deploy",
+    "check-ready": "npm run check-calls && python3 make_demo.py --check"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261223.1",
+    "@types/node": "^26.6.12",
+    "@types/ws": "^8.18.2",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "wrangler": "^4.177.0",
+    "ws": "^8.23.4"
+  }
+}
