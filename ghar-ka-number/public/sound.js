@@ -73,17 +73,24 @@ function playToEnd(url) {
 
 let recorder = null;
 
+// The microphone's raw samples are kept and saved as WAV. Chrome could not decode its own MediaRecorder
+// WebM again ("Unable to decode audio data", desktop Chrome, 26 Dec), so MediaRecorder is not used.
 export async function startRecording() {
   held = true;
+  // Made inside the tap, before any wait, so phones let it run.
+  const context = new AudioContext();
+  context.resume();
   try {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const source = context.createMediaStreamSource(stream);
+    const tap = context.createScriptProcessor(4096, 1, 1);
     const chunks = [];
-    const media = new MediaRecorder(stream);
-    media.ondataavailable = (event) => chunks.push(event.data);
-    const finished = new Promise((done) => (media.onstop = done));
-    media.start();
-    recorder = { stream, chunks, media, finished };
+    tap.onaudioprocess = (event) => chunks.push(new Float32Array(event.inputBuffer.getChannelData(0)));
+    source.connect(tap);
+    tap.connect(context.destination); // Needed for it to run. Its output stays silent.
+    recorder = { stream, context, chunks };
   } catch (error) {
+    context.close();
     held = false;
     run();
     if (error.name === "NotAllowedError") throw new Error("Allow the microphone in your browser settings, then try again.");
@@ -92,15 +99,39 @@ export async function startRecording() {
 }
 
 export async function stopRecording() {
-  const { stream, chunks, media, finished } = recorder;
+  const { stream, context, chunks } = recorder;
   recorder = null;
-  media.stop();
-  await finished;
   // Closing the microphone returns playback to the loudspeaker.
   stream.getTracks().forEach((track) => track.stop());
+  await context.close();
   held = false;
   run();
-  return new Blob(chunks, { type: media.mimeType });
+  const samples = new Float32Array(chunks.reduce((total, chunk) => total + chunk.length, 0));
+  let at = 0;
+  for (const chunk of chunks) {
+    samples.set(chunk, at);
+    at += chunk.length;
+  }
+  return pcmToWav(samples, context.sampleRate, 1);
+}
+
+function pcmToWav(samples, rate, gain) {
+  const view = new DataView(new ArrayBuffer(44 + samples.length * 2));
+  const text = (at, value) => [...value].forEach((char, i) => view.setUint8(at + i, char.charCodeAt(0)));
+  text(0, "RIFF");
+  view.setUint32(4, 36 + samples.length * 2, true);
+  text(8, "WAVEfmt ");
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, rate, true);
+  view.setUint32(28, rate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  text(36, "data");
+  view.setUint32(40, samples.length * 2, true);
+  samples.forEach((sample, i) => view.setInt16(44 + i * 2, Math.max(-1, Math.min(1, sample * gain)) * 32767, true));
+  return new Blob([view], { type: "audio/wav" });
 }
 
 /** Turns any recording this phone can read into a 16 kHz mono WAV that every phone and Saaras can read. */
@@ -109,8 +140,10 @@ export async function toWav(blob, maxSeconds) {
   let decoded;
   try {
     decoded = await context.decodeAudioData(await blob.arrayBuffer());
-  } catch {
-    throw new Error("This device cannot read that file. Record the story here, or add the file from an Android phone or a computer.");
+  } catch (error) {
+    // The type, size and browser error say why, so a failure here can be fixed instead of guessed at.
+    console.error("Could not decode", blob.type, blob.size, error);
+    throw new Error(`This device cannot read that file (${blob.type || "unknown type"}, ${blob.size} bytes: ${error?.message || error?.name}). Add it from an Android phone or a computer.`);
   } finally {
     context.close();
   }
@@ -130,22 +163,5 @@ export async function toWav(blob, maxSeconds) {
   let peak = 0;
   for (const sample of samples) peak = Math.max(peak, Math.abs(sample));
   if (peak < 0.002) throw new Error("That recording is silent. Check the microphone and try again.");
-  const gain = Math.min(0.95 / peak, 8);
-
-  const view = new DataView(new ArrayBuffer(44 + samples.length * 2));
-  const text = (at, value) => [...value].forEach((char, i) => view.setUint8(at + i, char.charCodeAt(0)));
-  text(0, "RIFF");
-  view.setUint32(4, 36 + samples.length * 2, true);
-  text(8, "WAVEfmt ");
-  view.setUint32(16, 16, true);
-  view.setUint16(20, 1, true);
-  view.setUint16(22, 1, true);
-  view.setUint32(24, RATE, true);
-  view.setUint32(28, RATE * 2, true);
-  view.setUint16(32, 2, true);
-  view.setUint16(34, 16, true);
-  text(36, "data");
-  view.setUint32(40, samples.length * 2, true);
-  samples.forEach((sample, i) => view.setInt16(44 + i * 2, sample * gain * 32767, true));
-  return new Blob([view], { type: "audio/wav" });
+  return pcmToWav(samples, RATE, Math.min(0.95 / peak, 8));
 }

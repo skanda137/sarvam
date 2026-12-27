@@ -146,6 +146,8 @@ def check() -> None:
 
 
 def main() -> None:
+    # Windows consoles default to cp1252 and would crash on the first Hindi or Kannada subtitle, after paying Sarvam.
+    sys.stdout.reconfigure(encoding="utf-8")
     if sys.argv[1:] == ["--check"]:
         return check()
     if sys.argv[1:]:
