@@ -1,9 +1,10 @@
 // Words every player sees. Organiser setup screens are in English only.
 // Hindi and Kannada need a fluent speaker's check before launch.
 
-export const LANGUAGE_NAMES = { en: "English", hi: "हिन्दी", kn: "ಕನ್ನಡ" };
+import { MORE_STRINGS } from "./more-strings.js";
 
 const STRINGS = {
+  ...MORE_STRINGS,
   en: {
     waiting: "Waiting for {name} to start",
     noCall: "No phone call needed. You can talk inside the game.",
@@ -125,6 +126,14 @@ const STRINGS = {
     leftOver: "ಇನ್ನೂ {n} ಕಥೆಗಳು ಉಳಿದಿವೆ. ಮುಂದಿನ ಆಟದಲ್ಲಿ ಬರುತ್ತವೆ.",
   },
 };
+
+const NAMES = {
+  en: "English", hi: "हिन्दी", kn: "ಕನ್ನಡ", ta: "தமிழ்", te: "తెలుగు", ml: "മലയാളം",
+  mr: "मराठी", bn: "বাংলা", gu: "ગુજરાતી", pa: "ਪੰਜਾਬੀ", od: "ଓଡ଼ିଆ",
+};
+
+/** Only languages whose words exist can be picked. */
+export const LANGUAGE_NAMES = Object.fromEntries(Object.entries(NAMES).filter(([code]) => code in STRINGS));
 
 export function say(lang, key, values = {}) {
   return STRINGS[lang][key].replace(/\{(\w+)\}/g, (_, name) => values[name]);

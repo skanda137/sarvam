@@ -2,6 +2,13 @@
 @font-face { font-family: "Anek Devanagari"; src: url(/fonts/anek-devanagari.woff2) format("woff2"); font-weight: 100 800; font-display: swap; unicode-range: U+0900-097F, U+200C-200D; }
 @font-face { font-family: "Anek Kannada"; src: url(/fonts/anek-kannada.woff2) format("woff2"); font-weight: 100 800; font-display: swap; unicode-range: U+0C80-0CFF, U+200C-200D; }
 
+@font-face { font-family: "Anek Bangla"; src: url(/fonts/anek-bangla.woff2) format("woff2"); font-weight: 100 800; font-display: swap; unicode-range: U+0980-09FF, U+200C-200D; }
+@font-face { font-family: "Anek Gujarati"; src: url(/fonts/anek-gujarati.woff2) format("woff2"); font-weight: 100 800; font-display: swap; unicode-range: U+0A80-0AFF, U+200C-200D; }
+@font-face { font-family: "Anek Gurmukhi"; src: url(/fonts/anek-gurmukhi.woff2) format("woff2"); font-weight: 100 800; font-display: swap; unicode-range: U+0A00-0A7F, U+200C-200D; }
+@font-face { font-family: "Anek Malayalam"; src: url(/fonts/anek-malayalam.woff2) format("woff2"); font-weight: 100 800; font-display: swap; unicode-range: U+0D00-0D7F, U+200C-200D; }
+@font-face { font-family: "Anek Odia"; src: url(/fonts/anek-odia.woff2) format("woff2"); font-weight: 100 800; font-display: swap; unicode-range: U+0B00-0B7F, U+200C-200D; }
+@font-face { font-family: "Anek Tamil"; src: url(/fonts/anek-tamil.woff2) format("woff2"); font-weight: 100 800; font-display: swap; unicode-range: U+0B80-0BFF, U+200C-200D; }
+@font-face { font-family: "Anek Telugu"; src: url(/fonts/anek-telugu.woff2) format("woff2"); font-weight: 100 800; font-display: swap; unicode-range: U+0C00-0C7F, U+200C-200D; }
 /* Tambola tickets are cheap coloured paper printed in one blue ink. Each player gets a pad colour. */
 :root {
   --ink: #1b2a6b;
@@ -18,7 +25,7 @@
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-html { font: 400 18px/1.45 "Anek Latin", "Anek Devanagari", "Anek Kannada", sans-serif; color: var(--ink); -webkit-text-size-adjust: 100%; }
+html { font: 400 18px/1.45 "Anek Latin", "Anek Devanagari", "Anek Kannada", "Anek Bangla", "Anek Gujarati", "Anek Gurmukhi", "Anek Malayalam", "Anek Odia", "Anek Tamil", "Anek Telugu", sans-serif; color: var(--ink); -webkit-text-size-adjust: 100%; }
 body { margin: 0; min-height: 100dvh; background: var(--paper); }
 #app { max-width: 520px; margin: 0 auto; padding: 16px 16px max(24px, env(safe-area-inset-bottom)); }
 h1, h2, h3, p, ul, ol, dl, dd, figure, fieldset { margin: 0; padding: 0; border: 0; }
@@ -26,7 +33,7 @@ ul, ol { list-style: none; }
 h1 { font-size: 34px; line-height: 1.08; font-weight: 800; text-wrap: balance; }
 h2 { font-size: 22px; line-height: 1.2; font-weight: 700; }
 h3 { font-size: 18px; font-weight: 700; }
-:is(h1, h2):is(:lang(hi), :lang(kn)) { line-height: 1.35; }
+:is(h1, h2):not(:lang(en)) { line-height: 1.35; }
 
 button, input { font: inherit; color: inherit; }
 button { min-height: 48px; padding: 8px 16px; border: var(--line); border-radius: 6px; background: transparent; font-weight: 600; cursor: pointer; touch-action: manipulation; }

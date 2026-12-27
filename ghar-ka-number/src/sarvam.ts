@@ -2,7 +2,7 @@
 
 import { checkSuggestion } from "./engine.ts";
 
-export const LANGS = ["en", "hi", "kn"] as const;
+export const LANGS = ["en", "hi", "kn", "ta", "te", "ml", "mr", "bn", "gu", "pa", "od"] as const;
 export type Lang = (typeof LANGS)[number];
 
 export type SarvamEnv = { SARVAM_API_KEY: string; SARVAM_BASE_URL: string };
@@ -35,14 +35,15 @@ export async function transcribe(env: SarvamEnv, wav: ArrayBuffer): Promise<{ te
   return { text: String(result.transcript).trim(), lang: result.language_code ?? null };
 }
 
-/** Sarvam Translate: subtitles for every host language the speaker did not use. */
+/** Sarvam Translate: subtitles in each wanted language that the speaker did not use. */
 export async function subtitles(
   env: SarvamEnv,
   text: string,
   spoken: string | null,
-): Promise<Record<Lang, string>> {
+  wanted: Lang[],
+): Promise<Partial<Record<Lang, string>>> {
   const entries = await Promise.all(
-    LANGS.map(async (lang) => {
+    wanted.map(async (lang) => {
       const target = `${lang}-IN`;
       if (target === spoken) return [lang, text] as const;
       const result = await post(env, "Translation", "/translate", {
@@ -55,7 +56,7 @@ export async function subtitles(
       return [lang, String(result.translated_text)] as const;
     }),
   );
-  return Object.fromEntries(entries) as Record<Lang, string>;
+  return Object.fromEntries(entries) as Partial<Record<Lang, string>>;
 }
 
 /** Sarvam 105B: finds the number in the story, including numbers said as words. Code then checks it. */

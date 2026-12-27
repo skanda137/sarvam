@@ -6,9 +6,9 @@
     "dev": "wrangler dev",
     "typecheck": "tsc --noEmit",
     "test": "tsc --noEmit && node --import tsx --test tests/engine.test.ts && node --import tsx tests/game.ts",
-    "check-calls": "python3 make_calls.py --check",
+    "check-calls": "python make_calls.py --check",
     "deploy": "npm run check-calls && npm test && wrangler deploy",
-    "check-ready": "npm run check-calls && python3 make_demo.py --check"
+    "check-ready": "npm run check-calls && python make_demo.py --check"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261223.1",

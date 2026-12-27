@@ -313,6 +313,9 @@ export class Room extends DurableObject<Env> {
     if (stories.some((s) => !s.confirmed)) throw new Refusal("Confirm the number for every story first.");
     if (stories.length < MIN_STORIES) throw new Refusal(`Add ${MIN_STORIES - stories.length} more stories to start.`);
 
+    await this.fillSubtitles();
+    if (this.get<Status>("status") !== "lobby") return; // A second tap got here first.
+
     // The draw is fixed before any ticket is dealt.
     this.set("draw", makeDraw());
     this.set("count", 0);
@@ -424,7 +427,7 @@ export class Room extends DurableObject<Env> {
           throw new Refusal("Unknown message.");
       }
     } catch (error) {
-      if (!(error instanceof Refusal)) throw error;
+      if (!(error instanceof Refusal || error instanceof SarvamError)) throw error;
       ws.send(JSON.stringify({ type: "error", message: error.message }));
     }
   }
@@ -521,6 +524,9 @@ export class Room extends DurableObject<Env> {
     const { name, lang } = await this.readPerson(request);
     if (this.players().length >= MAX_PLAYERS) throw new Refusal(`This room is full (${MAX_PLAYERS} players).`);
     const player = this.addPlayer(name, lang, false);
+    if (this.get<Status>("status") !== "lobby") {
+      this.ctx.waitUntil(this.fillSubtitles().catch((error) => console.error(String(error))));
+    }
     this.syncAll();
     return Response.json({ code: this.get<string>("code"), token: player.token });
   }
@@ -553,7 +559,27 @@ export class Room extends DurableObject<Env> {
     );
   }
 
-  private saveSubtitles(id: string, subs: Record<Lang, string>): void {
+  private roomLangs(): Lang[] {
+    return [...new Set(this.players().map((p) => p.lang))];
+  }
+
+  /** Someone may join in a new language after the stories were added. */
+  private async fillSubtitles(): Promise<void> {
+    await Promise.all(
+      this.clips("transcript IS NOT NULL").map(async (clip) => {
+        const have = this.clipView(clip).subs;
+        const missing = this.roomLangs().filter((lang) => !(lang in have));
+        if (missing.length === 0) return;
+        const subs = await subtitles(this.env, clip.transcript!, clip.spoken, missing);
+        if (this.clips("id = ?", clip.id).length === 0) return; // Removed while it was being translated.
+        this.saveSubtitles(clip.id, subs);
+        // Stories still to come stay a surprise.
+        if (clip.kind === "reply" || clip.played_round > 0) this.broadcast({ type: "subs", id: clip.id, subs: { ...have, ...subs } });
+      }),
+    );
+  }
+
+  private saveSubtitles(id: string, subs: Partial<Record<Lang, string>>): void {
     for (const [lang, text] of Object.entries(subs)) {
       this.sql.exec("INSERT OR REPLACE INTO subs (clip, lang, text) VALUES (?, ?, ?)", id, lang, text);
     }
@@ -581,7 +607,7 @@ export class Room extends DurableObject<Env> {
     const [suggested, risk, subs] = await Promise.all([
       suggestNumber(this.env, text),
       privacyRisk(this.env, text),
-      subtitles(this.env, text, lang),
+      subtitles(this.env, text, lang, this.roomLangs()),
     ]);
 
     this.requireSetup(player);
@@ -640,7 +666,7 @@ export class Room extends DurableObject<Env> {
     try {
       const { text, lang } = await transcribe(this.env, wav);
       if (text === "") throw new SarvamError("No words were heard in that reply");
-      const subs = await subtitles(this.env, text, lang);
+      const subs = await subtitles(this.env, text, lang, this.roomLangs());
       if (this.clips("id = ?", id).length === 0) return; // Removed while it was being read.
       this.sql.exec("UPDATE clips SET transcript = ?, spoken = ? WHERE id = ?", text, lang, id);
       this.saveSubtitles(id, subs);

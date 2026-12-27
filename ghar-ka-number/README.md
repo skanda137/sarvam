@@ -22,9 +22,10 @@ You need Node 22 or later, Python 3.10 or later, and a Sarvam API key.
 
 ```bash
 npm install
-echo 'SARVAM_API_KEY=your-key' > .dev.vars      # ignored by git
-SARVAM_API_KEY=your-key python3 make_calls.py --try   # one number in each language, to hear the host
-SARVAM_API_KEY=your-key python3 make_calls.py         # all 270 host clips, about Rs 15
+# Create a UTF-8 file named .dev.vars holding: SARVAM_API_KEY=your-key   (git ignores it)
+python make_languages.py      # adds eight languages with Sarvam Translate
+python make_calls.py --try    # one number in each language, to hear the host
+python make_calls.py          # every host clip
 npm run dev
 ```
 

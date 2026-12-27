@@ -1,26 +1,29 @@
 #!/usr/bin/env python3
 """Makes the host's voice clips once, in advance: 90 numbers in each language.
 
-    SARVAM_API_KEY=... python3 make_calls.py            make every missing clip
-    SARVAM_API_KEY=... python3 make_calls.py --try      make number 84 in each language, to hear the voice
+    python3 make_calls.py            make every missing clip
+    python3 make_calls.py --try      make number 84 in each language, to hear the voice
     python3 make_calls.py --check                       fail if any clip is missing
 
+The key is read from .dev.vars, which git ignores.
 Finished clips are never made or paid for twice. The first failure stops the run; run it again to carry on.
 """
 
 import base64
 import json
-import os
 import pathlib
 import sys
 import time
 import urllib.error
 import urllib.request
 
+# Windows consoles cannot print Indian scripts without this.
+sys.stdout.reconfigure(encoding="utf-8")
+
 ROOT = pathlib.Path(__file__).parent
-LANGUAGES = ["en", "hi", "kn"]
+LANGUAGES = sorted(path.stem for path in (ROOT / "calls").glob("*.json"))
 MODEL = "bulbul:v4-flash"
-SPEAKER = "shubh_enhi_ads"  # One host for all three languages. Change it after listening to --try.
+SPEAKER = "shubh_enhi_ads"  # One host for every language. Change it after listening to --try.
 RUPEES_PER_1000_CHARACTERS = 2.0  # Pay-as-you-go price on docs.sarvam.ai, 24 Dec 2026
 SECONDS_BETWEEN_REQUESTS = 1.1
 
@@ -36,25 +39,30 @@ def load_lines(language: str) -> dict[int, str]:
     return lines
 
 
-def speak(key: str, language: str, text: str) -> bytes:
+def read_key() -> str:
+    file = ROOT / ".dev.vars"
+    for line in file.read_text("utf-8").splitlines() if file.is_file() else []:
+        if line.startswith("SARVAM_API_KEY=") and line.split("=", 1)[1].strip():
+            return line.split("=", 1)[1].strip().strip('"')
+    sys.exit("Put SARVAM_API_KEY=your-key in .dev.vars first.")
+
+
+def post(key: str, path: str, body: dict) -> dict:
     request = urllib.request.Request(
-        "https://api.sarvam.ai/text-to-speech",
-        data=json.dumps(
-            {
-                "text": text,
-                "language_code": f"{language}-IN",
-                "model": MODEL,
-                "speaker": SPEAKER,
-                "output_audio_codec": "mp3",
-            }
-        ).encode(),
+        "https://api.sarvam.ai" + path,
+        data=json.dumps(body).encode(),
         headers={"api-subscription-key": key, "Content-Type": "application/json"},
     )
     try:
         with urllib.request.urlopen(request, timeout=60) as response:
-            return base64.b64decode(json.load(response)["audios"][0])
+            return json.load(response)
     except urllib.error.HTTPError as error:
-        sys.exit(f"Sarvam refused {language} '{text}': {error.code} {error.read().decode()[:300]}")
+        sys.exit(f"Sarvam refused {path}: {error.code} {error.read().decode()[:300]}\nRun this again to carry on.")
+
+
+def speak(key: str, language: str, text: str) -> bytes:
+    body = {"text": text, "language_code": f"{language}-IN", "model": MODEL, "speaker": SPEAKER, "output_audio_codec": "mp3"}
+    return base64.b64decode(post(key, "/text-to-speech", body)["audios"][0])
 
 
 def main() -> None:
@@ -71,7 +79,7 @@ def main() -> None:
         print(f"All {len(wanted)} host clips are in place.")
         return
 
-    key = os.environ.get("SARVAM_API_KEY") or sys.exit("Set SARVAM_API_KEY first.")
+    key = read_key()
     characters = sum(len(text) for _, _, text in missing)
     print(f"{len(missing)} clips to make, about Rs {characters / 1000 * RUPEES_PER_1000_CHARACTERS:.0f}")
     for i, (language, number, text) in enumerate(missing, 1):

@@ -146,9 +146,9 @@ async function newRoom(names: string[], test = false) {
   assert.equal(created.status, 200);
   const code = created.data.code as string;
   const phones = [new Phone(names[0]!, code, created.data.token)];
-  const langs = ["hi", "kn", "en"];
+  const langs = ["hi", "kn", "en", "ta"];
   for (const [i, name] of names.slice(1).entries()) {
-    const joined = await api("POST", `/api/rooms/${code}/join`, { json: { name, lang: langs[i % 3] } });
+    const joined = await api("POST", `/api/rooms/${code}/join`, { json: { name, lang: langs[i % 4] } });
     assert.equal(joined.status, 200);
     phones.push(new Phone(name, code, joined.data.token));
   }
@@ -250,7 +250,7 @@ async function fullGame() {
       const heard = await api("GET", `${rooms}/clips/${story.story.id}`, { token: ravi.token });
       assert.equal(heard.status, 200);
       assert.equal((heard.data as ArrayBuffer).byteLength, wav(2).byteLength, "the recording arrives unchanged");
-      assert.equal(Object.keys(story.story.subs).length, 3, "subtitles in every language");
+      assert.equal(Object.keys(story.story.subs).length, 4, "subtitles in every language");
 
       const before = phones.map((p) => p.messages.length);
       if (storiesSoFar <= 3) {
@@ -361,14 +361,12 @@ async function fullGame() {
   console.log("ok  second round starts with a reply turned into a story");
 }
 
-const WINDOWS = process.platform === "win32";
 const store = mkdtempSync(join(tmpdir(), "ghar-"));
 sarvam.listen(SARVAM_PORT);
-// Node runs wrangler directly, so this works on Windows too, where there is no bare `npx` to spawn.
 const server = spawn(
   process.execPath,
   ["node_modules/wrangler/bin/wrangler.js", "dev", "--port", String(PORT), "--persist-to", store, "--var", `SARVAM_BASE_URL:http://127.0.0.1:${SARVAM_PORT}`, "--var", "SARVAM_API_KEY:test-key", "--var", "CALL_INTERVAL_MS:60"],
-  { stdio: ["ignore", "pipe", "pipe"], detached: !WINDOWS },
+  { stdio: ["ignore", "pipe", "pipe"], detached: process.platform !== "win32" },
 );
 let log = "";
 server.stdout.on("data", (d) => (log += d));
@@ -388,8 +386,7 @@ try {
   failed = true;
   console.error(error, "\n--- server log ---\n", log.slice(-3_000));
 } finally {
-  // Stop wrangler and the workerd it started. Windows has no process groups, so taskkill takes the tree.
-  if (WINDOWS) spawnSync("taskkill", ["/pid", String(server.pid), "/T", "/F"]);
+  if (process.platform === "win32") spawnSync("taskkill", ["/pid", String(server.pid), "/T", "/F"]);
   else process.kill(-server.pid!, "SIGTERM");
   sarvam.close();
   rmSync(store, { recursive: true, force: true });

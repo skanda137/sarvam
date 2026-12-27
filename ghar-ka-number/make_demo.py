@@ -13,7 +13,7 @@
      ]
    }
 
-3. SARVAM_API_KEY=... python3 make_demo.py
+3. python3 make_demo.py
 
 It writes public/demo/, which goes in the public repo. Fix a wrong subtitle by editing public/demo/demo.json.
 
@@ -21,8 +21,6 @@ It writes public/demo/, which goes in the public repo. Fix a wrong subtitle by e
 """
 
 import json
-import os
-import pathlib
 import random
 import shutil
 import subprocess
@@ -31,10 +29,10 @@ import urllib.error
 import urllib.request
 import uuid
 
-ROOT = pathlib.Path(__file__).parent
+from make_calls import LANGUAGES, ROOT, read_key
+
 SOURCE = ROOT / "recordings"
 OUTPUT = ROOT / "public" / "demo"
-LANGUAGES = ["en", "hi", "kn"]
 MAX_SECONDS = 20
 CALLS = 14
 STORY_POSITIONS = [2, 8]  # The third and ninth calls
@@ -47,7 +45,7 @@ def request(what: str, path: str, body: bytes, content_type: str) -> dict:
     call = urllib.request.Request(
         "https://api.sarvam.ai" + path,
         data=body,
-        headers={"api-subscription-key": os.environ["SARVAM_API_KEY"], "Content-Type": content_type},
+        headers={"api-subscription-key": read_key(), "Content-Type": content_type},
     )
     try:
         with urllib.request.urlopen(call, timeout=60) as response:
@@ -148,16 +146,12 @@ def check() -> None:
 
 
 def main() -> None:
-    # Windows consoles default to cp1252 and would crash on the first Hindi or Kannada subtitle, after paying Sarvam.
-    sys.stdout.reconfigure(encoding="utf-8")
     if sys.argv[1:] == ["--check"]:
         return check()
     if sys.argv[1:]:
         sys.exit(__doc__)
-    if not os.environ.get("SARVAM_API_KEY"):
-        sys.exit("Set SARVAM_API_KEY first.")
     if not shutil.which("ffmpeg"):
-        sys.exit("Install ffmpeg first. On a Mac: brew install ffmpeg")
+        sys.exit("Install ffmpeg first. Windows: winget install Gyan.FFmpeg   Mac: brew install ffmpeg")
     plan_file = SOURCE / "demo.json"
     if not plan_file.is_file():
         sys.exit(__doc__)

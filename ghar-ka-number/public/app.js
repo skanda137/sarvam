@@ -160,7 +160,7 @@ function receive(message) {
     case "sync": {
       const first = room === null;
       room = message;
-      document.documentElement.lang = room.you.lang;
+      document.documentElement.lang = room.you.lang === "od" ? "or" : room.you.lang;
       document.body.dataset.paper = room.players.findIndex((p) => p.id === room.you.id) % 4;
       if (first && !demo) fetchHostAhead(room.you.lang).catch(problem);
       render();
