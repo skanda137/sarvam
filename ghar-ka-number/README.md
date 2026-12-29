@@ -2,7 +2,7 @@
 
 Families who live in different cities run out of things to say on the phone, and the older stories never come up. Ghar Ka Number is a family Tambola game where some numbers carry those stories: when 84 is called, the game stops and everyone hears the relative who came to the city in 1984, in their own voice.
 
-Each person hears the host in English, Hindi or Kannada. Anyone can hold a button and answer, and the answer reaches every phone with subtitles in that person's language.
+Each person hears the host in English or any of ten Indian languages. Anyone can hold a button and answer, and the answer reaches every phone with subtitles in that person's language.
 
 ## What each Sarvam product does
 
